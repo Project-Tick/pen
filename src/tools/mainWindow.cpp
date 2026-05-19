@@ -1,5 +1,10 @@
 #include "../tools.h"
 
+#include <QGuiApplication>
+#include <QLabel>
+#include <QTimer>
+#include <QWindow>
+
 DrawingWidget *drawing;
 Background *background;
 FloatingWidget *floatingWidget;
@@ -124,12 +129,11 @@ protected:
         debug("width:%d height:%d \n",event->size().width(), event->size().height());
         floatingWidget->new_x = get_int("cur-x");
         floatingWidget->new_y = get_int("cur-y");
-        // tool is not set under wayland
         if(floatingWidget != nullptr) {
-            if(!is_wayland){
+            if(tool){
                 tool->resize(floatingWidget->geometry().width(), floatingWidget->geometry().height());
             }
-            if(!is_wayland){
+            if(tool2){
                 tool2->resize(floatingSettings->geometry().width(), floatingSettings->geometry().height());
             }
             drawing->update();
@@ -148,15 +152,15 @@ protected:
                 disable_erc();
             }
         }
-        if(!is_wayland){
+        if(tool){
             if (event->type() == QEvent::WindowStateChange) {
-                tool2->hide();
+                if(tool2) tool2->hide();
                 if (isMinimized()) {
                     tool->hide();
-                    tool3->show();
+                    if(tool3) tool3->show();
                 } else {
                     tool->show();
-                    tool3->hide();
+                    if(tool3) tool3->hide();
                 }
             }
         }
@@ -166,8 +170,43 @@ protected:
 };
 
 static MainWindow *mainWindow;
+static QLabel *clickThroughOverlay = nullptr;
 static bool isFullScreen = true;
+
+static void showMainWindowAsScreen(){
+    QScreen *screen = QGuiApplication::primaryScreen();
+    mainWindow->setWindowFlag(Qt::FramelessWindowHint, true);
+    mainWindow->setGeometry(screen->geometry());
+    mainWindow->show();
+}
+static void raiseFloatingTools(){
+    if(clickThroughOverlay && clickThroughOverlay->isVisible()){
+        clickThroughOverlay->lower();
+    }
+    QTimer::singleShot(0, []() {
+        if(tool && tool->isVisible()) tool->raise();
+        if(tool2 && tool2->isVisible()) tool2->raise();
+        if(tool3 && tool3->isVisible()) tool3->raise();
+    });
+}
+
 static bool hideState = true;
+static bool drawingClickThrough = false;
+
+void updateClickThroughOverlayMask(){
+    if(!clickThroughOverlay || !clickThroughOverlay->isVisible()) return;
+
+    QRegion visibleRegion(clickThroughOverlay->rect());
+    if(tool && tool->isVisible()){
+        QRect toolRect = QRect(tool->geometry().topLeft() - clickThroughOverlay->geometry().topLeft(), tool->geometry().size());
+        visibleRegion -= QRegion(toolRect.adjusted(-8, -8, 8, 8));
+    }
+    if(tool2 && tool2->isVisible()){
+        QRect tool2Rect = QRect(tool2->geometry().topLeft() - clickThroughOverlay->geometry().topLeft(), tool2->geometry().size());
+        visibleRegion -= QRegion(tool2Rect.adjusted(-8, -8, 8, 8));
+    }
+    clickThroughOverlay->setMask(visibleRegion);
+}
 
 void setupTools(){
 #ifndef ETAP19
@@ -177,9 +216,7 @@ void setupTools(){
         tool = new QMainWindow();
         tool->setWindowFlags(Qt::WindowStaysOnTopHint
                               | Qt::Tool
-                              | Qt::X11BypassWindowManagerHint
                               | Qt::WindowSystemMenuHint
-                              | Qt::WindowStaysOnTopHint
                               | Qt::FramelessWindowHint);
         tool->setAttribute(Qt::WA_TranslucentBackground, true);
         tool->setAttribute(Qt::WA_NoSystemBackground, true);
@@ -191,8 +228,6 @@ void setupTools(){
         tool2 = new QMainWindow();
         tool2->setWindowFlags(Qt::WindowStaysOnTopHint
                               | Qt::Tool
-                              | Qt::X11BypassWindowManagerHint
-                              | Qt::WindowStaysOnTopHint
                               | Qt::WindowSystemMenuHint
                               | Qt::FramelessWindowHint);
         tool2->setAttribute(Qt::WA_TranslucentBackground, true);
@@ -205,9 +240,7 @@ void setupTools(){
         tool3 = new QMainWindow();
         tool3->setWindowFlags(Qt::WindowStaysOnTopHint
                               | Qt::Tool
-                              | Qt::X11BypassWindowManagerHint
                               | Qt::WindowSystemMenuHint
-                              | Qt::WindowStaysOnTopHint
                               | Qt::FramelessWindowHint);
         tool3->setAttribute(Qt::WA_TranslucentBackground, true);
         tool3->setAttribute(Qt::WA_NoSystemBackground, true);
@@ -221,18 +254,32 @@ void setupTools(){
         tool->setCentralWidget(floatingWidget);
         tool2->setCentralWidget(floatingSettings);
         tool3->setCentralWidget(desktopWidget);
-
-        tool->show();
-        tool3->show();
-        tool2->hide();
     } else {
 #endif
-        tool = nullptr;
-        tool2 = nullptr;
+        tool = new QMainWindow();
+        tool->setWindowFlags(Qt::WindowStaysOnTopHint
+                              | Qt::Tool
+                              | Qt::WindowSystemMenuHint
+                              | Qt::FramelessWindowHint);
+        tool->setAttribute(Qt::WA_TranslucentBackground, true);
+        tool->setAttribute(Qt::WA_NoSystemBackground, true);
+        tool->setStyleSheet("background: none;");
+
+        tool2 = new QMainWindow();
+        tool2->setWindowFlags(Qt::WindowStaysOnTopHint
+                              | Qt::Tool
+                              | Qt::WindowSystemMenuHint
+                              | Qt::FramelessWindowHint);
+        tool2->setAttribute(Qt::WA_TranslucentBackground, true);
+        tool2->setAttribute(Qt::WA_NoSystemBackground, true);
+        tool2->setStyleSheet("background: none;");
+
         tool3 = nullptr;
-        floatingSettings = new FloatingSettings(mainWindow);
-        floatingWidget = new FloatingWidget(mainWindow);
+        floatingSettings = new FloatingSettings(tool2);
+        floatingWidget = new FloatingWidget(tool);
         desktopWidget = nullptr;
+        tool->setCentralWidget(floatingWidget);
+        tool2->setCentralWidget(floatingSettings);
 #ifndef ETAP19
     }
 #endif
@@ -243,19 +290,20 @@ void setupTools(){
     floatingSettings->setHide();
 
     toolButtons[MINIFY] = create_button(MINIFY, [=](){
-        if(!mainWindow->isMinimized()){
-            mainWindow->showMinimized();
-        } else {
-             mainWindow->showFullScreen();
-        }
+        setDrawingClickThrough(true);
+        toolButtons[MINIFY]->setFocus();
+        toolButtons[MINIFY]->setChecked(true);
     });
+    toolButtons[MINIFY]->setCheckable(true);
     set_shortcut(toolButtons[MINIFY], Qt::Key_D, Qt::MetaModifier);
 
     toolButtons[UNMINIFY] = create_button(UNMINIFY, [=](){
          #ifdef screenshot
          ssWidget->hide();
          #endif
-         mainWindow->showFullScreen();
+         showMainWindowAsScreen();
+         // Keep the floating tools above the just-re-shown transparent board.
+         raiseFloatingTools();
     });
 
     QScreen *screen = QGuiApplication::primaryScreen();
@@ -274,13 +322,13 @@ void setupTools(){
             mainWindow->showNormal();
         } else {
             set_icon(get_icon_by_id(FULLSCREEN_EXIT), toolButtons[FULLSCREEN]);
-            mainWindow->resize(screen->size().width(), screen->size().height());
-            mainWindow->showFullScreen();
+            showMainWindowAsScreen();
         }
         scrollVSlider->setVisible(isFullScreen);
         scrollHSlider->setVisible(isFullScreen);
         isFullScreen = !isFullScreen;
         toolButtons[MINIFY]->setEnabled(isFullScreen);
+        raiseFloatingTools();
     });
 
     set_shortcut(toolButtons[FULLSCREEN], Qt::Key_F11, 0);
@@ -310,10 +358,61 @@ void setHideMainWindow(bool status){
         mainWindow->hide();
     } else{
         if(isFullScreen){
-            mainWindow->showFullScreen();
+            showMainWindowAsScreen();
         } else {
             mainWindow->showNormal();
         }
+        raiseFloatingTools();
+    }
+}
+
+void setDrawingClickThrough(bool enabled){
+    if(!mainWindow) return;
+    if(drawingClickThrough == enabled) return;
+
+    drawingClickThrough = enabled;
+
+    if(enabled){
+        if(!clickThroughOverlay){
+            clickThroughOverlay = new QLabel();
+            clickThroughOverlay->setWindowFlags(Qt::FramelessWindowHint
+                                                | Qt::WindowStaysOnBottomHint
+                                                | Qt::WindowTransparentForInput);
+            clickThroughOverlay->setAttribute(Qt::WA_TranslucentBackground, true);
+            clickThroughOverlay->setAttribute(Qt::WA_ShowWithoutActivating, true);
+            clickThroughOverlay->setScaledContents(false);
+        }
+
+        QScreen *screen = QGuiApplication::primaryScreen();
+        clickThroughOverlay->setGeometry(screen->geometry());
+        clickThroughOverlay->setPixmap(mainWindow->grab());
+        clickThroughOverlay->clearMask();
+        clickThroughOverlay->show();
+        mainWindow->hide();
+        clickThroughOverlay->lower();
+        raiseFloatingTools();
+        updateClickThroughOverlayMask();
+    } else {
+        if(clickThroughOverlay){
+            clickThroughOverlay->hide();
+        }
+        if(isFullScreen){
+            showMainWindowAsScreen();
+        } else {
+            mainWindow->showNormal();
+        }
+        if(mainWindow->windowHandle()){
+            if(tool && tool->windowHandle()){
+                tool->windowHandle()->setTransientParent(mainWindow->windowHandle());
+            }
+            if(tool2 && tool2->windowHandle()){
+                tool2->windowHandle()->setTransientParent(mainWindow->windowHandle());
+            }
+            if(tool3 && tool3->windowHandle()){
+                tool3->windowHandle()->setTransientParent(mainWindow->windowHandle());
+            }
+        }
+        raiseFloatingTools();
     }
 }
 
@@ -335,10 +434,25 @@ void mainWindowInit(){
         desktopWidget->setMainWindow(mainWindow);
     }
     setupWidgets();
-    mainWindow->showFullScreen();
     QScreen *screen = QGuiApplication::primaryScreen();
-    mainWindow->resize(screen->size().width(), screen->size().height());
+    mainWindow->setWindowFlag(Qt::FramelessWindowHint, true);
+    mainWindow->setGeometry(screen->geometry());
+    mainWindow->show();
 
+    if(tool) tool->show();
+    if(tool3) tool3->show();
+    if(tool2) tool2->hide();
+    auto wireTransient = [&](QWidget *w){
+        if(!w) return;
+        w->createWinId();
+        QWindow *wh = w->windowHandle();
+        if(wh && mainWindow->windowHandle()){
+            wh->setTransientParent(mainWindow->windowHandle());
+        }
+    };
+    wireTransient(tool);
+    wireTransient(tool2);
+    wireTransient(tool3);
 
     setPen(PEN);
 }

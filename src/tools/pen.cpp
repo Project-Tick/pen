@@ -13,6 +13,10 @@ static bool sliderLock = false;
 static bool pen_init = false;
 void setPen(int type){
     sliderLock = true;
+    // Re-enable input on drawing layer in case it was made click-through
+    // by the minify/hand button.
+    setDrawingClickThrough(false);
+    if(toolButtons.contains(MINIFY)) toolButtons[MINIFY]->setChecked(false);
     drawing->setPen(type);
 
 

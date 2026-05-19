@@ -133,6 +133,8 @@ extern QString get_overlay_by_id(int id);
 extern int get_id_by_overlay(QString foverlay);
 
 void setHideMainWindow(bool status);
+void setDrawingClickThrough(bool enabled);
+void updateClickThroughOverlayMask();
 #ifdef QPRINTER
 extern bool PDFMODE;
 QImage getPdfImage(int num, float ratio);

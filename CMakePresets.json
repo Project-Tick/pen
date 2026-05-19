@@ -1,0 +1,27 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "default",
+      "displayName": "Default Qt 6 build",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "QT_VERSION": "6",
+        "SAVE": "ON",
+        "ETAP19": "OFF",
+        "RESOURCES": "ON",
+        "SCREENSHOT": "ON",
+        "PDF": "ON",
+        "DBUS": "ON"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "default",
+      "configurePreset": "default"
+    }
+  ]
+}

@@ -8,7 +8,7 @@ Comment=Screen Drawing Tool
 Comment[pt]=Ferramenta de desenho de ecrã
 Comment[tr]=Ekran Çizim Aracı
 Terminal=false
-Exec=pardus-pen
+Exec=QT_QPA_PLATFORM=xcb pardus-pen
 Icon=@ICON@
 Categories=Qt;Education;X-Pardus-Apps;
 GenericName=Screen Drawing Tool

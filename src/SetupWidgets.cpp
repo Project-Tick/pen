@@ -31,6 +31,8 @@ void setupWidgets(){
 
     // Pen button with menu
     toolButtons[PENMENU] = create_button(PEN, [=](){
+        setDrawingClickThrough(false);
+        if(toolButtons[MINIFY]) toolButtons[MINIFY]->setChecked(false);
         if(floatingSettings->current_page == 0 && drawing->getPen() != ERASER){
             floatingSettings->setHide();
             return;
@@ -47,6 +49,8 @@ void setupWidgets(){
 
     // Eraser button with menu
     toolButtons[ERASERMENU] = create_button(ERASER, [=](){
+        setDrawingClickThrough(false);
+        if(toolButtons[MINIFY]) toolButtons[MINIFY]->setChecked(false);
         if(floatingSettings->current_page == 0 && drawing->getPen() == ERASER){
             floatingSettings->setHide();
             return;

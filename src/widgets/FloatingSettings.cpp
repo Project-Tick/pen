@@ -67,6 +67,7 @@ void FloatingSettings::reload(){
     if(tool2 != nullptr) {
         tool2->setFixedSize(cur_width, cur_height);
     }
+    updateClickThroughOverlayMask();
 
 }
 
@@ -77,6 +78,7 @@ void FloatingSettings::setHide(){
     } else {
         hide();
     }
+    updateClickThroughOverlayMask();
 }
 
 void FloatingSettings::setPage(int num){
@@ -98,4 +100,5 @@ void FloatingSettings::setPage(int num){
         show();
     }
     reload();
+    updateClickThroughOverlayMask();
 }

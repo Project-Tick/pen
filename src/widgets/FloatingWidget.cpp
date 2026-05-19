@@ -80,13 +80,13 @@ void FloatingWidget::setVertical(bool state) {
         if(state) {
             layout->addWidget(widgets[i], row, column);
             setFixedSize(width, height);
-            if(!is_wayland){
+            if(tool){
                 tool->setFixedSize(width, height);
             }
         } else {
             layout->addWidget(widgets[i], column, row, Qt::AlignCenter);
             setFixedSize(height, width);
-            if(!is_wayland){
+            if(tool){
                 tool->setFixedSize(height, width);
             }
         }
@@ -103,7 +103,7 @@ void FloatingWidget::moveAction(){
         }
         int max_width = mainWindow->geometry().width();
         int max_height = mainWindow->geometry().height();
-        if(!is_wayland){
+        if(tool){
             max_width = QGuiApplication::primaryScreen()->size().width();
             max_height = QGuiApplication::primaryScreen()->size().height();
         }
@@ -112,7 +112,7 @@ void FloatingWidget::moveAction(){
         }if (new_y > max_height - size().height()) {
             new_y = max_height - size().height();
         }
-        if(!is_wayland){
+        if(tool){
             tool->move(new_x, new_y);
         } else {
             move(new_x, new_y);
@@ -126,12 +126,13 @@ void FloatingWidget::moveAction(){
             if (new_yy > max_height - floatingSettings->cur_height) {
                 new_yy = max_height - floatingSettings->cur_height;
             }
-             if(!is_wayland){
+             if(tool2){
                 tool2->move(new_xx, new_yy);
             } else {
                 floatingSettings->move(new_xx, new_yy);
             }
         }
+        updateClickThroughOverlayMask();
 }
 void FloatingWidget::mousePressEvent(QMouseEvent *event) {
     offset_x = abs(event->globalPosition().x() - new_x);

@@ -100,7 +100,15 @@ int main(int argc, char *argv[]) {
     // translation part
     const char *systemLanguage = getenv("LANG");
     if (systemLanguage != nullptr) {
-        bindtextdomain("pardus-pen", "/usr/share/locale");
+        const char *localeDir = getenv("PARDUS_PEN_LOCALE_DIR");
+        if (localeDir == nullptr) {
+#ifdef LOCALE_DIR
+            localeDir = LOCALE_DIR;
+#else
+            localeDir = "/usr/share/locale";
+#endif
+        }
+        bindtextdomain("pardus-pen", localeDir);
         setlocale(LC_ALL, systemLanguage);
         textdomain("pardus-pen");
     } else {
