@@ -176,8 +176,10 @@ static bool isFullScreen = true;
 static void showMainWindowAsScreen(){
     QScreen *screen = QGuiApplication::primaryScreen();
     mainWindow->setWindowFlag(Qt::FramelessWindowHint, true);
+    mainWindow->setWindowFlag(Qt::WindowStaysOnTopHint, true);
     mainWindow->setGeometry(screen->geometry());
     mainWindow->show();
+    mainWindow->setGeometry(screen->geometry());
 }
 static void raiseFloatingTools(){
     if(clickThroughOverlay && clickThroughOverlay->isVisible()){
@@ -434,10 +436,7 @@ void mainWindowInit(){
         desktopWidget->setMainWindow(mainWindow);
     }
     setupWidgets();
-    QScreen *screen = QGuiApplication::primaryScreen();
-    mainWindow->setWindowFlag(Qt::FramelessWindowHint, true);
-    mainWindow->setGeometry(screen->geometry());
-    mainWindow->show();
+    showMainWindowAsScreen();
 
     if(tool) tool->show();
     if(tool3) tool3->show();
