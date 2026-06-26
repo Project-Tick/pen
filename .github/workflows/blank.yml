@@ -12,9 +12,9 @@ jobs:
         runs-on: ubuntu-latest
         steps:
           - name: Check out the repo
-            uses: actions/checkout@v6
+            uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
           - name: Run the build process with Docker
-            uses: my-garbage-stuff/docker-run-action@v1
+            uses: my-garbage-stuff/docker-run-action@b2c0d80dce75ea30fe24c031c5932e924696fcb2 # v1
             with:
                 image: debian:stable
                 options: -v ${{ github.workspace }}:/root -v /output:/output
@@ -29,7 +29,7 @@ jobs:
                     mv ../*.deb /output/
                     mv ./*.deb /output/
 
-          - uses: "marvinpinto/action-automatic-releases@latest"
+          - uses: "marvinpinto/action-automatic-releases@d68defdd11f9dcc7f52f35c1b7c236ee7513bcc1" # latest
             with:
                 repo_token: "${{ secrets.GITHUB_TOKEN }}"
                 automatic_release_tag: "current"
